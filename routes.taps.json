@@ -1,0 +1,26 @@
+{
+ "pipe": "cirq",
+ "route_classes": {
+  "GET /health": "health", "GET /status": "health", "GET /openapi.json": "health",
+  "GET /docs": "health", "GET /docs/oauth2-redirect": "health", "GET /redoc": "health",
+  "POST /run": "compute_llm", "POST /inference": "compute_llm", "POST /v1/chat/completions": "compute_llm",
+  "POST /cap22/statevector": "bridge_gated", "POST /governance/sweep": "bridge_gated",
+  "POST /mc290/dense-rail/accept": "bridge_gated", "POST /intake/gguf": "bridge_gated",
+  "POST /tick": "ledger", "POST /tick/demo": "ledger"
+ },
+ "ledger_routes": ["POST /tick", "POST /tick/demo"],
+ "taps": {
+  "cors_allow": ["https://aura116.ai", "https://www.aura116.ai", "https://dcgp.ai", "https://www.dcgp.ai",
+                 "https://lopez-qubit-constructor-production.up.railway.app"],
+  "ledger_tap_default": "enforce_when_key_configured",
+  "bridge_key_taps": true,
+  "classes": {
+   "health": {"note": "never throttled"},
+   "open_get": {"rate_per_min_per_ip": 600},
+   "compute_llm": {"rate_per_min_per_ip": 240, "max_body_bytes": 2097152},
+   "bridge_gated": {"rate_per_min_per_ip": 120, "max_body_bytes": 8388608, "note": "existing x-aura-bridge-key gate unchanged; keyed taps never throttled"},
+   "ledger": {"rate_per_min_per_ip": 600, "max_body_bytes": 1048576, "note": "forwards to AREX; unkeyed taps forward with x-pipe-dry-run: 1"},
+   "default_post": {"rate_per_min_per_ip": 120, "max_body_bytes": 1048576}
+  }
+ }
+}

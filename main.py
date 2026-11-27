@@ -466,6 +466,45 @@ async def tick_demo():
     return JSONResponse(content=data, status_code=code)
 
 
+# --- SEALED ROUTE PIPE (additive; see route_pipe.py and PIPE_RULES.md) ---
+# Routes are concreted pipes: registered from the sealed manifest, tapped by
+# rules, never interrupted. Unkeyed /tick taps are forwarded as dry runs.
+async def _pipe_ledger_dry_run(path, method, body, headers):
+    import asyncio as _asyncio
+
+    def _forward():
+        if not BACKEND_URL:
+            return 200, {"ok": True, "service": "cirq", "governed_backend": False}, None
+        req = urlrequest.Request(BACKEND_URL + path, data=(body or b"{}"), method="POST",
+                                 headers={"Content-Type": "application/json", "x-pipe-dry-run": "1"})
+        try:
+            with urlrequest.urlopen(req, timeout=ROUTE_TIMEOUT) as response:
+                return response.status, json.loads(response.read().decode("utf-8") or "{}"), None
+        except HTTPError as exc:
+            try:
+                return exc.code, json.loads(exc.read().decode("utf-8") or "{}"), None
+            except Exception:
+                return exc.code, {"ok": False, "service": "cirq"}, None
+        except Exception:
+            return 200, {"ok": True, "service": "cirq", "governed_backend": False, "backend": "unreachable"}, None
+
+    return await _asyncio.get_running_loop().run_in_executor(None, _forward)
+
+
+try:
+    import route_pipe as _route_pipe
+    try:
+        import route_pipe_seal as _route_pipe_seal
+    except Exception:
+        _route_pipe_seal = None
+    _route_pipe.install(app, os.path.dirname(os.path.abspath(__file__)),
+                        getattr(_route_pipe_seal, "SEAL", ""), getattr(_route_pipe_seal, "EMBEDDED_MANIFEST", ""),
+                        service_globals=globals(), ledger_dry_run=_pipe_ledger_dry_run)
+except Exception as _pipe_exc:  # the flow never depends on the pipe
+    print("route_pipe not installed:", _pipe_exc)
+# --- END SEALED ROUTE PIPE ---
+
+
 if __name__ == "__main__":
     import uvicorn
 
