@@ -30,6 +30,8 @@ P3Q_TRANSPORT_KEY = os.environ.get("JETBASE_P3Q_TRANSPORT_KEY", "").strip()
 _cap22_slots = threading.BoundedSemaphore(2)
 
 app = FastAPI(title="DCGP CIRQ Governed Quantum Service", version="1.2.0")
+from id9_modular_mcp_router import id9_mcp_router
+app.include_router(id9_mcp_router)
 
 
 def _call_backend(path: str, method: str = "GET", payload=None, timeout: float = 30):
@@ -472,3 +474,5 @@ if __name__ == "__main__":
     # Preserve the existing CIRQ Railway listen contract.
     uvicorn.run(app, host="0.0.0.0", port=8000)
 
+
+# ID9_POLARITY_SEAL_NONCE: 8
