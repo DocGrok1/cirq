@@ -187,6 +187,20 @@ def _bridge_authorized(request: Request):
     provided = request.headers.get("x-aura-bridge-key", "")
     return bool(P3Q_TRANSPORT_KEY and provided and hmac.compare_digest(provided, P3Q_TRANSPORT_KEY))
 
+OPERATOR_KEY = os.environ.get("AURA_OPERATOR_KEY", "").strip()
+INFERENCE_REQUIRE_AUTH = os.environ.get("CIRQ_INFERENCE_REQUIRE_AUTH", "0") == "1"
+
+
+def _inference_authorized(request: Request):
+    # Off by default; the operator key and the bridge key always pass when enforced.
+    if not INFERENCE_REQUIRE_AUTH:
+        return True
+    op = request.headers.get("x-aura-operator-key", "")
+    if OPERATOR_KEY and op and hmac.compare_digest(op, OPERATOR_KEY):
+        return True
+    return _bridge_authorized(request)
+
+
 @app.post("/governance/sweep")
 def governance_sweep(payload: dict, request: Request):
     if not _bridge_authorized(request):
@@ -317,6 +331,8 @@ def _usable_reply(data):
 
 @app.post("/inference")
 async def inference(request: Request):
+    if not _inference_authorized(request):
+        return JSONResponse(content={"ok": False, "error": "inference_authority_required"}, status_code=403)
     try:
         payload = await request.json()
     except Exception:
