@@ -10,6 +10,23 @@ from fastapi.responses import JSONResponse
 id9_mcp_router = APIRouter()
 SERVICE_MOUNT = "cirq-8232"
 
+# --- QHP Super 64 (additive, public-safe) -- 61-bit word + 3-bit tag, 64-wire Harp @ 128 fps ---
+# Existing QHP-21B / 84 fps fields are kept unchanged alongside this block. Lock constants and
+# all circuit math stay server-side and are intentionally not part of any response.
+SUPER64_PUBLIC = {
+    'codec': 'QHP-SUPER64(1+29|1|29+1)+TAG3',
+    'word_bits': 61,
+    'tag_bits': 3,
+    'wires': 64,
+    'links': 63,
+    'fps': 128,
+    'frame_ms': 7.8125,
+    'seam': '0x07FF',
+    'twin_csr_bytes': 13986,
+    'polyglots': ['openqasm3', 'quil2', 'cirq', 'qiskit', 'pennylane'],
+    'artifacts': 'DocGrok1/id9-governed-runtime/super64-harp-128fps'
+}
+
 ID9_ENGINES = [
     {'id': 'arex_id9_csr_6992', 'sku': 'ID9-MOD-K11-SOLVER', 'qubits': 11, 'polarity': '+138 / -118'},
     {'id': 'earth_rung3_wardenclyffe', 'sku': 'ID9-MOD-EARTH-8003', 'qubits': 28, 'polarity': '+139 / -117'},
@@ -53,7 +70,8 @@ def _gov_check(args):
         'ok': True, 'service': SERVICE_MOUNT, 'arch': 'ID 9', 'sku': 'ID9-MOD-VK-369',
         'within_quantum_kernel': via >= 0.50, 'viability': via,
         'capacity_over_obligation': '+' + ('%.6f' % pos_c) + ' / -' + ('%.6f' % neg_o),
-        'csr_ram_bytes': 6992, 'fps': 84, 'soliton_sync': '0x7FF'
+        'csr_ram_bytes': 6992, 'fps': 84, 'soliton_sync': '0x7FF',
+        'qhp_super64': dict(SUPER64_PUBLIC)
     }
     dig = hashlib.sha256(json.dumps(out, sort_keys=True).encode('ascii')).hexdigest()
     out['receipt_sha256'] = dig
