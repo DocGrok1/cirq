@@ -426,42 +426,24 @@ async def openai_compat(request: Request):
 
 @app.post("/lgh/run")
 async def lgh_run(request: Request):
-    """Run the LGH-enhanced 2-qubit simulation; returns metrics, trajectory and ansatz QASM."""
-    import lgh_sim
+    """Public contract; the LGH computation runs in the private governed runtime."""
     try:
-        body = await request.json()
+        payload = await request.json()
     except Exception:
-        body = {}
-    if not isinstance(body, dict):
-        body = {}
-    try:
-        cycles = min(5000, max(1, int(body.get("n_cycles", 200))))
-        seed = body.get("seed")
-        seed = int(seed) if seed is not None else None
-    except (TypeError, ValueError):
-        return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_parameters"})
-    return {"ok": True, **lgh_sim.run(cycles, seed)}
+        payload = {}
+    code, data = _call_backend("/lgh/run", "POST", payload if isinstance(payload, dict) else {}, timeout=60)
+    return JSONResponse(status_code=code, content=data)
 
 
 @app.post("/lgh/willow")
 async def lgh_willow(request: Request):
-    """LGH-governed Contact-Willow 12,705Q Grid Q 16-wire circuit as OpenQASM 3."""
-    import lgh_sim
+    """Public contract; the Contact-Willow coupling runs in the private governed runtime."""
     try:
-        body = await request.json()
+        payload = await request.json()
     except Exception:
-        body = {}
-    if not isinstance(body, dict):
-        body = {}
-    try:
-        cycles = min(5000, max(1, int(body.get("n_cycles", 200))))
-        seed = body.get("seed")
-        seed = int(seed) if seed is not None else None
-        return {"ok": True, **lgh_sim.run_willow(body.get("qasm3"), cycles, seed)}
-    except FileNotFoundError as exc:
-        return JSONResponse(status_code=503, content={"ok": False, "error": str(exc)})
-    except (TypeError, ValueError):
-        return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_parameters"})
+        payload = {}
+    code, data = _call_backend("/lgh/willow", "POST", payload if isinstance(payload, dict) else {}, timeout=60)
+    return JSONResponse(status_code=code, content=data)
 
 
 @app.get("/health")
