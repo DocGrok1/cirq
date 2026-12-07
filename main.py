@@ -443,6 +443,27 @@ async def lgh_run(request: Request):
     return {"ok": True, **lgh_sim.run(cycles, seed)}
 
 
+@app.post("/lgh/willow")
+async def lgh_willow(request: Request):
+    """LGH-governed Contact-Willow 12,705Q Grid Q 16-wire circuit as OpenQASM 3."""
+    import lgh_sim
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    try:
+        cycles = min(5000, max(1, int(body.get("n_cycles", 200))))
+        seed = body.get("seed")
+        seed = int(seed) if seed is not None else None
+        return {"ok": True, **lgh_sim.run_willow(body.get("qasm3"), cycles, seed)}
+    except FileNotFoundError as exc:
+        return JSONResponse(status_code=503, content={"ok": False, "error": str(exc)})
+    except (TypeError, ValueError):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_parameters"})
+
+
 @app.get("/health")
 async def health():
     code, data = _call_backend("/health")

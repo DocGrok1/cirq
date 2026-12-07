@@ -132,3 +132,53 @@ def run(n_cycles: int = 200, seed: int | None = None, lr: float = 0.1) -> dict:
         "trajectory": trajectory,
         "qasm": ansatz_qasm(theta),
     }
+
+
+# --- Contact-Willow 12,705Q Grid Q 16-wire coupling -------------------------
+import json as _json
+import os as _os
+import re as _re
+
+_ROT = _re.compile(r"^(ry|rz)\(([-+0-9.eE]+)\)(\s+q\[\d+\];)\s*$", _re.M)
+
+
+def willow_template(path: str | None = None) -> str:
+    """OpenQASM 3 of ID9-CONTACT-WILLOW-12705Q-GRIDQ16.
+
+    The wire angles are not stored in this public repo: pass `qasm3` in the
+    request, or point WILLOW_GRIDQ_PATH at gridq_16wire_circuits.json.
+    """
+    path = path or _os.environ.get("WILLOW_GRIDQ_PATH", "")
+    if not path or not _os.path.isfile(path):
+        raise FileNotFoundError("willow_template_not_configured")
+    with open(path) as f:
+        data = _json.load(f)
+    want = data.get("active_id", "ID9-CONTACT-WILLOW-12705Q-GRIDQ16")
+    for c in data.get("circuits", []):
+        if c.get("id") == want and c.get("qasm3"):
+            return c["qasm3"]
+    raise FileNotFoundError("willow_circuit_not_found")
+
+
+def govern_scale(metrics: dict) -> float:
+    """LGH -> angle scale. Assumed mapping: 1 + rescue_window * (coherence - 0.5).
+    It is 1.0 at the LGH rest state; change it here if the real rule differs."""
+    return 1.0 + metrics["rescue_window"] * (metrics["coherence"] - 0.5)
+
+
+def govern_willow(qasm3: str, metrics: dict) -> str:
+    s = govern_scale(metrics)
+    return _ROT.sub(lambda m: f"{m.group(1)}({float(m.group(2)) * s:.7f}){m.group(3)}", qasm3)
+
+
+def run_willow(qasm3: str | None = None, n_cycles: int = 200, seed: int | None = None) -> dict:
+    base = qasm3 or willow_template()
+    sim = run(n_cycles, seed)
+    m = sim["final_metrics"]
+    return {
+        "circuit_id": "ID9-CONTACT-WILLOW-12705Q-GRIDQ16",
+        "scale": govern_scale(m),
+        "lgh_final_metrics": m,
+        "lgh_final_fidelity": sim["final_fidelity"],
+        "qasm3": govern_willow(base, m),
+    }
