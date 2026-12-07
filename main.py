@@ -424,6 +424,25 @@ async def openai_compat(request: Request):
         "attempts": result.get("attempts"),
     }
 
+@app.post("/lgh/run")
+async def lgh_run(request: Request):
+    """Run the LGH-enhanced 2-qubit simulation; returns metrics, trajectory and ansatz QASM."""
+    import lgh_sim
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    try:
+        cycles = min(5000, max(1, int(body.get("n_cycles", 200))))
+        seed = body.get("seed")
+        seed = int(seed) if seed is not None else None
+    except (TypeError, ValueError):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_parameters"})
+    return {"ok": True, **lgh_sim.run(cycles, seed)}
+
+
 @app.get("/health")
 async def health():
     code, data = _call_backend("/health")
